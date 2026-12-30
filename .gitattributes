@@ -3,3 +3,5 @@
 *.model binary
 *.wasm binary
 *.png binary
+*.gz binary
+*.wav binary

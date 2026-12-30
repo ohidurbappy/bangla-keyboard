@@ -13,6 +13,7 @@ import { icon, Picker } from './picker.js';
 import * as store from './store.js';
 import { confirm, copyText, dismissToast, saveFile, setUpDialogs, toast } from './ui.js';
 import { keepUpToDate } from './updates.js';
+import { setUpVoice } from './voice.js';
 
 const byId = id => document.getElementById(id);
 const app = byId('app');
@@ -66,6 +67,7 @@ const composer = new Composer(byId('area'), engine, {
     dirty = true;
     saveSoon();
     countSoon();
+    voice.textChanged();
   },
   show: showView,
   learned: () => saveLearnedSoon(),
@@ -136,9 +138,9 @@ byId('mode').addEventListener('click', toggleLanguage);
 
 // Buttons around the text must not take the focus: that would close the soft
 // keyboard and lose the word being typed.
-for (const part of [byId('foot'), byId('bar')]) {
+for (const part of [byId('foot'), byId('bar'), byId('voice')]) {
   part.addEventListener('mousedown', e => {
-    if (document.activeElement === composer.area) e.preventDefault();
+    if (document.activeElement === composer.area && e.target.type !== 'range') e.preventDefault();
   });
 }
 
@@ -210,6 +212,7 @@ let dirty = false;
 const saveSoon = soon(save, 500);
 
 function open(id) {
+  voice.leave();
   save();
   const draft = drafts.get(id) ?? { text: '' };
   current = id;
@@ -268,7 +271,10 @@ function saveEverything() {
   saveLearnedSoon.flush();
   save();
 }
-addEventListener('pagehide', saveEverything);
+addEventListener('pagehide', () => {
+  voice.rescue();
+  saveEverything();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveEverything();
 });
@@ -287,6 +293,7 @@ store.onForeignChange((key, value) => {
     savedText = draft?.text ?? '';
     if (draft && draft.text !== composer.area.value) {
       composer.adopt(draft.text, draft.words);
+      voice.textChanged();
       dismissToast('tool'); // its Undo belongs to the old textarea
       dirty = false;
       countSoon();
@@ -377,7 +384,7 @@ function showPanel(show) {
   app.classList.toggle('panel-open', show);
   byId('panel-open').setAttribute('aria-expanded', String(show));
   const modal = show && narrow.matches;
-  for (const part of [byId('bar'), byId('editor'), byId('foot')]) part.inert = modal;
+  for (const part of [byId('bar'), byId('editor'), byId('voice'), byId('foot')]) part.inert = modal;
   if (!narrow.matches) {
     settings.panel = show;
     keepSettings();
@@ -438,6 +445,10 @@ setUpTools({
   retry: loadEngine,
   reveal: revealCaret,
 });
+
+// ---- voice ----
+
+const voice = setUpVoice({ composer, touch, reveal: revealCaret });
 
 // ---- backup ----
 
@@ -500,6 +511,7 @@ function applySettings() {
   showStatus();
   showDrafts();
   placePicker();
+  voice.show();
 }
 
 function showLearned() {

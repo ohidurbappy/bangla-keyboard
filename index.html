@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title data-t="name">Bangla Keyboard</title>
 <meta name="description" content="Type Bangla with English letters. Works offline, keeps everything on your device.">
@@ -31,6 +31,10 @@
   <symbol id="i-delete" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 11v5M13.8 11v5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
   <symbol id="i-longer" viewBox="0 0 24 24"><path d="M5 12h13M13 7l5 5-5 5"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.500-6.500z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
   <symbol id="i-shortcut" viewBox="0 0 24 24"><path d="M13 3.5L5.5 13.5h6l-.5 7 7.5-10h-6z"/></symbol>
 </svg>
 
@@ -74,12 +78,27 @@
   </header>
 
   <main class="editor" id="editor">
+    <div class="sheet mirror" id="spoken" lang="bn" aria-hidden="true" hidden></div>
     <textarea class="sheet" id="area" lang="bn" dir="ltr" data-label="text" data-placeholder="placeholder"
       aria-autocomplete="list" aria-controls="candidates"
       autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
       data-gramm="false" data-ms-editor="false" data-bangla-typing enterkeyhint="enter"></textarea>
     <div class="sheet mirror" id="mirror" lang="bn" aria-hidden="true"></div>
   </main>
+
+  <section class="voice" id="voice" data-label="voice" hidden>
+    <p class="voice-live" id="voice-live" lang="bn" hidden></p>
+    <div class="voice-row">
+      <button class="icon-button" id="voice-play"><svg><use href="#i-play"/></svg></button>
+      <input type="range" id="voice-seek" min="0" step="0.1" data-label="voicePosition">
+      <span class="voice-level" id="voice-level" aria-hidden="true"></span>
+      <p class="voice-text" id="voice-text" role="status"></p>
+      <progress id="voice-progress" max="1" data-label="voiceDownload"></progress>
+      <span class="voice-time" id="voice-time"></span>
+      <button class="text-button primary" id="voice-go"></button>
+      <button class="icon-button" id="voice-close" data-label="closeVoice"><svg><use href="#i-close"/></svg></button>
+    </div>
+  </section>
 
   <footer class="foot" id="foot">
     <button class="mode" id="mode" role="switch" aria-checked="true" data-label="mode">
@@ -92,6 +111,7 @@
     <p class="status" id="status" role="status"></p>
     <button class="text-button" id="retry" data-t="retry" hidden>Try again</button>
     <p class="count" id="count"></p>
+    <button class="icon-button mic" id="mic" aria-pressed="false" hidden><svg><use href="#i-mic"/></svg></button>
   </footer>
 </div>
 
@@ -168,6 +188,8 @@
     <div class="letters" id="letters"></div>
     <h3 data-t="shortcuts"></h3>
     <p class="help-more" data-t="helpShortcuts"></p>
+    <h3 data-t="voice"></h3>
+    <p class="help-more" data-t="helpVoice"></p>
     <p class="about"><span data-t="helpPrivacy"></span> <a href="https://github.com/ohidurbappy/bangla-keyboard" target="_blank" rel="noopener" data-t="source">Source code</a></p>
   </div>
 </dialog>

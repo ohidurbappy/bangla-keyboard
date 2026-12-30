@@ -108,7 +108,7 @@ kbd {
   inset: var(--top, 0) 0 auto;
   height: var(--height, 100dvh);
   display: grid;
-  grid-template: "panel bar" auto "panel editor" minmax(0, 1fr) "panel foot" auto / auto minmax(0, 1fr);
+  grid-template: "panel bar" auto "panel editor" minmax(0, 1fr) "panel voice" auto "panel foot" auto / auto minmax(0, 1fr);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
@@ -398,6 +398,93 @@ textarea::placeholder {
   font-variant-numeric: tabular-nums;
 }
 
+.mic {
+  margin: -0.25rem 0;
+}
+
+.mic[aria-pressed="true"] {
+  background: var(--danger);
+  color: var(--surface);
+}
+
+/* ---- voice typing: a bar above the foot ---- */
+
+.voice {
+  grid-area: voice;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--line);
+  background: var(--side);
+}
+
+.voice-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.25rem;
+}
+
+.voice-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.voice-live {
+  max-height: 6.5em;
+  margin-bottom: 0.375rem;
+  overflow-y: auto;
+  font: 1.125rem/1.7 var(--bangla);
+}
+
+.voice-live:empty {
+  display: none;
+}
+
+.voice-time {
+  flex: none;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice .primary {
+  margin-left: 0;
+}
+
+.voice[data-state="listening"] .primary {
+  background: var(--danger);
+  color: var(--surface);
+}
+
+.voice progress {
+  flex: 0 1 12rem;
+  min-width: 4rem;
+  accent-color: var(--accent);
+}
+
+#voice-seek {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.voice-level {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin: 0 0.25rem;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 calc(var(--level, 0) * 0.5rem) color-mix(in srgb, var(--danger) 30%, transparent);
+}
+
+/* The word being said lies behind the text. The shadow makes it wider without moving anything. */
+#spoken mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
+  text-decoration: none;
+}
+
 /* ---- candidates: a popup at the caret ---- */
 
 .picker {
@@ -645,6 +732,10 @@ h2 {
   justify-items: center;
   gap: 0.5rem;
   pointer-events: none;
+}
+
+.app:has(> .voice:not([hidden])) ~ .toasts {
+  translate: 0 -3.5rem;
 }
 
 .toast {
@@ -1170,7 +1261,7 @@ a {
   }
 
   .mode-rest,
-  .choosing :is(.status, .count, #retry),
+  .choosing :is(.status, .count, .mic, #retry),
   .busy .count {
     display: none;
   }
@@ -1180,8 +1271,8 @@ a {
     padding: 0.4375rem 0.5rem;
   }
 
-  .count {
-    padding-right: 0.75rem;
+  .mic {
+    margin: 0 0.25rem 0 0;
   }
 
   .picker,
@@ -1317,6 +1408,16 @@ a {
     grid-template-columns: 1fr;
   }
 
+  .voice:is([data-state="offer"], [data-state="ready"]) .voice-row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0.25rem;
+  }
+
+  .voice:is([data-state="offer"], [data-state="ready"]) .voice-text {
+    flex-basis: 100%;
+  }
+
   .tool :is(.dialog-body, .dialog-foot) {
     padding-inline: 1rem;
   }
@@ -1382,7 +1483,8 @@ a {
   .option[aria-selected="true"],
   .draft[aria-current],
   .switch:checked,
-  .segments input:checked + span {
+  .segments input:checked + span,
+  #spoken mark {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

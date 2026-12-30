@@ -37,6 +37,16 @@ are under *Settings → Shortcuts*, and the backup file has them. In the Windows
 `shortcuts.txt` in Notepad, one `letters = text` on a line; saving is enough. The browser extension keeps its own on
 its page, under *Text shortcuts*.
 
+## Voice typing
+
+In the web app, press the microphone at the bottom right and speak Bangla. The words show as you speak, and when you stop
+they go to where the cursor is, as one step to undo. Then the recording can be played: the word being said is marked in
+the text, a click on a word goes there, and the text can be corrected meanwhile.
+
+It runs on the device with [tinyasr](https://github.com/dkaraush/tinyasr). The first time it downloads 39 MB, after
+asking; from then on it works offline, and neither the recording nor the text is sent anywhere. The recording is not
+saved. Expect one word in seven to ten to be wrong, and no commas. It needs a browser from about 2023 or later.
+
 ## Tools for finished text
 
 Under *Tools* in the web app. They work offline too, and nothing leaves the device.
@@ -104,8 +114,8 @@ cargo run -p xtask                           # web/bangla.wasm, and the version 
 python -m http.server                        # then open http://localhost:8000
 
 node packaging/extension/build.mjs           # dist/extension, and the zip for the stores
-node --test "tests/js/*.test.mjs"            # the Word files, without a browser
-node --test "tests/browser/*.test.mjs"       # typing with real keys, in the Edge or Chrome that is installed
+node --test "tests/js/*.test.mjs"            # Word files and voice typing, without a browser
+node --test "tests/browser/*.test.mjs"       # typing with real keys, and speaking, in the Edge or Chrome that is installed
 ```
 
 Run `xtask` after changing anything the web app loads, and commit the result: GitHub Pages serves this
@@ -125,12 +135,14 @@ Partner Center asks for, is in [`packaging/store`](packaging/store/README.md).
 | `crates/bangla-windows` | the Windows program |
 | `index.html`, `sw.js`, `web/` | the web app: plain JavaScript modules, no libraries |
 | `web/tools.html` | the page for Bijoy, Word files, numbers and dates |
+| `web/voice.js` | voice typing, with `speech.js`, `microphone.js` and `spoken.js` beside it |
 | `web/bangla.js`, `web/attach.js` | the parts of it that other sites can use |
 | `extension/` | the browser extension, which is `web/attach.js` in every page |
 | `privacy.html` | the privacy policy |
 | `packaging/` | the package, the text and the pictures for the Microsoft Store, and the extension's for the stores of the browsers |
 | `tests/` | tests of the web parts: `js` runs in Node, `browser` drives a real browser |
 | `examples/` | the engine used from other languages; all but the web page run before every release |
+| `model/voice/` | [the speech model and what runs it](model/voice/README.md), by others |
 | `model/bangla.model` | lexicon and statistics, built by [`tools/modelgen`](tools/modelgen/README.md) |
 
 ## How good is it?
@@ -150,4 +162,5 @@ such as আলি and আলী.
 ## Licence
 
 The code is MIT. The model is derived from openly available corpora; see
-[their sources and terms](tools/modelgen/README.md#data).
+[their sources and terms](tools/modelgen/README.md#data). Voice typing uses tinyasr and its Bangla model (Apache 2.0) and
+Silero VAD (MIT); see [`model/voice`](model/voice/README.md).
