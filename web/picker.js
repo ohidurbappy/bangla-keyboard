@@ -104,6 +104,9 @@ function option(item, i, view, labels) {
   if (item.kind === 'completion') {
     el.title = labels.completion;
     el.append(icon('i-longer'));
+  } else if (item.kind === 'shortcut') {
+    el.title = labels.shortcut;
+    el.append(icon('i-shortcut'));
   }
   return el;
 }

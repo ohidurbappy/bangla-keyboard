@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title data-t="name">Bangla Keyboard</title>
+<link rel="stylesheet" href="pages.css">
+<script type="module" src="popup.js"></script>
+</head>
+<body class="popup">
+<label class="row main">
+  <span data-t="typeBangla">Type in Bangla</span>
+  <input class="switch" type="checkbox" role="switch" name="bangla">
+</label>
+<p class="note"><span id="shortcut"></span> <a href="#" id="shortcut-change" data-t="shortcutChange">Change</a></p>
+<hr>
+<label class="row" id="site-row">
+  <span id="site-name"></span>
+  <input class="switch" type="checkbox" role="switch" id="site">
+</label>
+<p class="note" id="no-site" data-t="noSite" hidden></p>
+<hr>
+<label class="row">
+  <span data-t="predictions">Suggest the next word</span>
+  <input class="switch" type="checkbox" role="switch" name="predictions">
+</label>
+<label class="row">
+  <span><span data-t="learning">Learn from what I write</span><small data-t="learningNote"></small></span>
+  <input class="switch" type="checkbox" role="switch" name="learning">
+</label>
+<div class="row">
+  <span id="learned"></span>
+  <button class="button danger" id="forget" data-t="forget">Forget…</button>
+</div>
+<div class="confirm" id="confirm" role="alertdialog" aria-labelledby="confirm-text" hidden>
+  <p id="confirm-text" data-t="forgetQuestion"></p>
+  <div class="pair">
+    <button class="button" id="confirm-no" data-t="cancel">Cancel</button>
+    <button class="button danger" id="confirm-yes" data-t="forgetYes">Forget them</button>
+  </div>
+</div>
+<hr>
+<nav class="links">
+  <a href="welcome.html" target="_blank" data-t="help">How to type</a>
+  <a href="welcome.html#shortcuts" target="_blank" data-t="shortcuts">Text shortcuts</a>
+  <a href="https://ohidurbappy.github.io/bangla-keyboard/" target="_blank" rel="noopener" data-t="editor">Editor and tools</a>
+</nav>
+</body>
+</html>

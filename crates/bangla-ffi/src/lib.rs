@@ -88,6 +88,7 @@ pub unsafe extern "C" fn bangla_suggest(
                 Kind::Match => 'm',
                 Kind::Completion => 'c',
                 Kind::Literal => 'l',
+                Kind::Shortcut => 's',
             };
             format!("{kind}{}", s.text)
         })
@@ -138,6 +139,21 @@ pub unsafe extern "C" fn bangla_import_learned(engine: *mut BanglaEngine, data: 
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn bangla_set_shortcuts(engine: *mut BanglaEngine, lines: *const c_char) {
+    if let Some(e) = engine.as_ref() {
+        e.write().set_shortcuts(&text(lines));
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bangla_shortcuts(engine: *const BanglaEngine) -> *mut c_char {
+    match engine.as_ref() {
+        Some(e) => give(e.read().shortcuts()),
+        None => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn bangla_transliterate(typed: *const c_char) -> *mut c_char {
     give(rules::transliterate(&text(typed)))
 }
@@ -176,6 +192,13 @@ mod tests {
             assert_eq!(taken(bangla_convert(other, c"jhingtukoli".as_ptr())), "ঝিংটুকলি");
             bangla_forget(other, c"ঝিংটুকলি".as_ptr());
             assert_eq!(taken(bangla_export_learned(other)), "");
+
+            bangla_set_shortcuts(other, c"bd\tবাংলাদেশ\nnot one\n".as_ptr());
+            assert_eq!(taken(bangla_shortcuts(other)), "bd\tবাংলাদেশ\n");
+            assert_eq!(taken(bangla_suggest(other, null(), c"bd".as_ptr(), 5)).lines().next(), Some("sবাংলাদেশ"));
+            assert_eq!(taken(bangla_shortcuts(e)), "");
+            bangla_set_shortcuts(other, null());
+            assert_eq!(taken(bangla_shortcuts(other)), "");
             bangla_free(e);
             bangla_free(other);
             assert_eq!(taken(bangla_transliterate(c"Taka".as_ptr())), "টাকা");
@@ -187,6 +210,8 @@ mod tests {
     fn nulls_and_nonsense() {
         unsafe {
             assert!(bangla_convert(null(), null()).is_null());
+            assert!(bangla_shortcuts(null()).is_null());
+            bangla_set_shortcuts(std::ptr::null_mut(), null());
             bangla_free(std::ptr::null_mut());
             bangla_string_free(std::ptr::null_mut());
             let e = bangla_new();

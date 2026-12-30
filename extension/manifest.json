@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "short_name": "Bangla",
+  "version": "1.2.0",
+  "description": "__MSG_description__",
+  "default_locale": "en",
+  "author": "Cubicbits",
+  "homepage_url": "https://ohidurbappy.github.io/bangla-keyboard/",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "__MSG_name__",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "commands": {
+    "toggle": {
+      "suggested_key": { "default": "Ctrl+Space", "mac": "MacCtrl+Shift+Space" },
+      "description": "__MSG_toggle__"
+    }
+  },
+  "permissions": ["storage", "activeTab"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "exclude_matches": ["https://docs.google.com/*", "https://ohidurbappy.github.io/bangla-keyboard/*"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["main.js", "web/*", "model/*"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'"
+  },
+  "browser_specific_settings": {
+    "gecko": { "id": "bangla-keyboard@cubicbits.github.io", "strict_min_version": "128.0" }
+  }
+}

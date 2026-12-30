@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-t="name">Bangla Keyboard</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="stylesheet" href="pages.css">
+<script type="module" src="welcome.js"></script>
+</head>
+<body>
+<main class="page">
+  <h1><img src="icons/icon-128.png" alt=""><span data-t="welcomeTitle">Bangla Keyboard is ready</span></h1>
+  <p data-t="welcomeIntro"></p>
+  <textarea id="try" lang="bn" spellcheck="false" autocomplete="off" data-placeholder="welcomePlaceholder"></textarea>
+
+  <h2 data-t="welcomeKeys"></h2>
+  <dl class="keys">
+    <dt><kbd>Space</kbd></dt><dd data-t="keySpace"></dd>
+    <dt><kbd>1</kbd>–<kbd>7</kbd></dt><dd data-t="keyDigits"></dd>
+    <dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd data-t="keyArrows"></dd>
+    <dt><kbd>Tab</kbd></dt><dd data-t="keyTab"></dd>
+    <dt><kbd>Enter</kbd></dt><dd data-t="keyEnter"></dd>
+    <dt><kbd>Esc</kbd></dt><dd data-t="keyEsc"></dd>
+    <dt><kbd>Backspace</kbd></dt><dd data-t="keyBackspace"></dd>
+    <dt><kbd>.</kbd></dt><dd data-t="keyDot"></dd>
+    <dt id="shortcut" hidden></dt><dd id="shortcut-does" data-t="toggle" hidden></dd>
+  </dl>
+
+  <h2 id="shortcuts" data-t="shortcuts"></h2>
+  <p data-t="shortcutsText"></p>
+  <form class="shortcut" id="shortcut-add">
+    <!-- The letters stay English: the attribute keeps Bangla typing out of the field. -->
+    <input name="letters" data-bangla-typing required maxlength="20" pattern="[A-Za-z]+" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="addr">
+    <input name="text" lang="bn" required maxlength="500" autocomplete="off" spellcheck="false">
+    <button class="button" data-t="shortcutAdd"></button>
+  </form>
+  <ul class="shortcuts" id="shortcut-list"></ul>
+
+  <h2 data-t="welcomeSwitch"></h2>
+  <p data-t="welcomeSwitchText"></p>
+  <h2 data-t="welcomeWhere"></h2>
+  <p data-t="welcomeWhereText"></p>
+  <h2 data-t="welcomePrivate"></h2>
+  <p data-t="welcomePrivateText"></p>
+
+  <footer>
+    <a href="https://ohidurbappy.github.io/bangla-keyboard/" target="_blank" rel="noopener" data-t="editor"></a> ·
+    <a href="https://ohidurbappy.github.io/bangla-keyboard/privacy.html" target="_blank" rel="noopener" data-t="privacy"></a>
+  </footer>
+</main>
+</body>
+</html>

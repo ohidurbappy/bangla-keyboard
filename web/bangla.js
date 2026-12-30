@@ -12,7 +12,7 @@ const decoder = new TextDecoder();
 const CONTEXT = 300;
 
 const FLAWS = { l: 'letter', i: 'invisible', s: 'sign', t: 'khandaTa', v: 'visarga', d: 'danda' };
-const KINDS = { m: 'match', c: 'completion', l: 'literal' };
+const KINDS = { m: 'match', c: 'completion', l: 'literal', s: 'shortcut' };
 
 /** Whether a character is part of a roman word, rather than ending it. */
 export const isWordChar = c => /^[A-Za-z^`]$/.test(c);
@@ -20,8 +20,8 @@ export const isWordChar = c => /^[A-Za-z^`]$/.test(c);
 /**
  * @typedef {object} Suggestion
  * @property {string} text
- * @property {'match'|'completion'|'literal'} kind matches what was typed, starts
- *   with it, or is spelled exactly as the fixed scheme says
+ * @property {'match'|'completion'|'literal'|'shortcut'} kind matches what was typed, starts
+ *   with it, is spelled exactly as the fixed scheme says, or is the text of a shortcut
  */
 
 export class Bangla {
@@ -82,7 +82,8 @@ export class Bangla {
    *
    * @param {string} before the text to the left of the word, which decides close calls
    * @param {string} typed
-   * @returns {Suggestion[]} the first is what Space should write, and never a completion
+   * @returns {Suggestion[]} the first is what Space should write, and never a completion: the
+   *   best word, or the text of the shortcut that was typed
    */
   suggest(before, typed, max = 7) {
     const lines = this.#take(this.#wasm.suggest(...this.#context(before), ...this.#pass(typed), max));
@@ -112,6 +113,21 @@ export class Bangla {
   /** Replace what has been learned; an empty string clears it. */
   importLearned(data) {
     this.#wasm.import_user(...this.#pass(data));
+  }
+
+  /**
+   * Replace the user's shortcuts, such as `addr` for an address: one per line, the letters (1 to 20
+   * of A-Z and a-z, and capitals count), a tab, and the text they write (one line of up to 500
+   * characters). Other lines are skipped. Only `suggest` uses them, and they are apart from what
+   * has been learned: store them yourself.
+   */
+  setShortcuts(lines) {
+    this.#wasm.set_shortcuts(...this.#pass(lines));
+  }
+
+  /** The shortcuts as the engine took them, in the form of `setShortcuts`. */
+  shortcuts() {
+    return this.#take(this.#wasm.shortcuts());
   }
 
   /** One word by the fixed scheme alone, without dictionary or context. */
@@ -145,6 +161,27 @@ export class Bangla {
   /** `older` is for fonts from before Bijoy 52. */
   unicodeToBijoy(text, older = false) {
     return this.#converted(this.#wasm.unicode_to_bijoy(...this.#pass(text), Number(older)));
+  }
+
+  /**
+   * One XML part of a Word file with what is in a Bijoy font written in `font`, and nothing else changed.
+   * `styles` and `theme` are word/styles.xml and the theme of the file, or '' where it has none.
+   * @returns {{xml: string, paragraphs: number, fields: number, fonts: string[], unknown: string[]}}
+   *   `paragraphs` were changed; `fields` are numbers and dates Word writes itself, left in their Bijoy `fonts`
+   */
+  docxToUnicode(part, styles, theme, font) {
+    const pass = [part, styles, theme, font].flatMap(text => this.#pass(text));
+    const all = this.#take(this.#wasm.docx_to_unicode(...pass));
+    const head = all.indexOf('\n');
+    const line = all.indexOf('\n', head + 1);
+    const [paragraphs, fields, ...fonts] = all.slice(0, head).split('\t');
+    return {
+      xml: all.slice(line + 1),
+      paragraphs: Number(paragraphs),
+      fields: Number(fields),
+      fonts,
+      unknown: [...all.slice(head + 1, line)],
+    };
   }
 
   /**

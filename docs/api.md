@@ -4,7 +4,7 @@ The engine turns roman letters into Bangla and suggests words, on the user's own
 
 | You want | Use |
 |---|---|
-| Bangla typing in a text field of your website | [`attach`](#a-text-field-on-your-website) |
+| Bangla typing in a text field or an editor of your website | [`attach`](#a-text-field-on-your-website) |
 | to convert text or build your own interface in JavaScript | [`Bangla`](#the-engine-in-javascript) |
 | Python, C, C++, C#, Go, Java, … | [the C library](#other-programming-languages) |
 | Rust | [the crate](#rust) |
@@ -26,8 +26,9 @@ The user types `ami`, a list opens at the caret, and Space writes আমি. The
 [README](../README.md#typing). See it [live](https://ohidurbappy.github.io/bangla-keyboard/examples/web/)
 ([source](../examples/web/index.html)).
 
-It works with `<textarea>` and with `<input>` of type `text` and `search`. Rich text editors (`contenteditable`) are
-not supported. The first use downloads about 6 MB (4.5 MB compressed), and until that is done letters stay as typed.
+It works with `<textarea>`, with `<input>` of type `text` and `search`, and with [rich text](#rich-text): an element
+with `contenteditable`. The first use downloads about 6 MB (4.5 MB compressed), and until that is done letters stay as
+typed.
 
 ### Options
 
@@ -42,7 +43,9 @@ not supported. The first use downloads about 6 MB (4.5 MB compressed), and until
 | `onToggle(enabled)` | | the language changed, so your button can follow |
 | `onLearn()` | | there is something new to [store](#remembering-what-was-learned) |
 | `engine` | shared | a `Bangla` of your own; otherwise all fields on the page share one |
-| `labels` | English | `{ candidates, next, keep, completion }`, for tooltips and screen readers |
+| `labels` | English | `{ candidates, next, keep, completion, shortcut }`, for tooltips and screen readers |
+| `attributes` | `true` | `false` leaves the field's own attributes, such as `spellcheck`, as they are |
+| `keys` | the field | where to listen for keys, such as `window`, if your own listeners would get them first |
 
 It returns an object with
 
@@ -54,6 +57,11 @@ It returns an object with
 - `engine`: the `Bangla` behind it;
 - `detach()`: remove everything again. Call it when your component goes away.
 
+`canAttach(element)` tells whether `attach` takes an element, and `attachedTo(element)` gives the object above for one
+that is attached, or nothing. A field that is attached has the attribute `data-bangla-typing`; the
+[browser extension](../README.md#in-the-browser) stays out of fields that have it, so set it yourself on a field with
+Bangla typing of another kind.
+
 Text changes made by the keyboard arrive as normal `input` events, so frameworks notice them. In React:
 
 ```jsx
@@ -62,6 +70,27 @@ useEffect(() => {
   return () => keyboard.detach();
 }, []);
 ```
+
+### Rich text
+
+```html
+<div id="editor" contenteditable="true"></div>
+<script type="module">
+  import { attach } from 'https://ohidurbappy.github.io/bangla-keyboard/web/attach.js';
+  attach(document.getElementById('editor'));
+</script>
+```
+
+Give `attach` the element that says `contenteditable`, also when an editor such as Lexical, ProseMirror, Tiptap, Slate,
+Draft.js, Quill, CKEditor, TinyMCE or Trix runs it; for one that lives in an `<iframe>`, the element inside the frame.
+The word is written the way typing would write it: the editor is asked first with a `beforeinput` event of type
+`insertText`, and if it does not take that, the browser writes it. So the editor's own undo and its own data stay
+right. Differences from a plain field:
+
+- the letters being typed are underlined where the browser has the CSS Custom Highlight API, and otherwise not marked;
+- on a phone the soft keyboard composes words itself, so a word shows its candidates only once it is complete. Rich
+  text is made for a keyboard with keys;
+- editors that draw their text themselves, such as Google Docs, have no text to attach to.
 
 ### Colours
 
@@ -99,6 +128,7 @@ bangla.predict('আমি তোমাকে ', 3);                    // likely
 | `predict(before, max = 5)` | likely next words |
 | `learn(before, typed, word)`, `forget(word)` | see [learning](#remembering-what-was-learned) |
 | `exportLearned()`, `importLearned(text)` | |
+| `setShortcuts(lines)`, `shortcuts()` | see [shortcuts](#shortcuts) |
 | `transliterate(typed)` | one word by the fixed scheme, without dictionary |
 | `punctuation(previous, c)` | what a digit or punctuation key writes: `.` is `।`, `1` is `১` |
 
@@ -168,7 +198,9 @@ bangla.suggest("আমি তোমাকে ", "bhalobashi", 3)    # [('ভা�
 - Text goes in and comes out as UTF-8 ending in a zero byte.
 - Release every string you get with `bangla_string_free`, never with your language's own `free`. Declare the result as
   a plain pointer and copy the text out first: many languages offer to convert it for you and then lose the pointer.
-- Lists are lines of text. Each line of `bangla_suggest` begins with one byte for the kind: `m`, `c` or `l`.
+- Lists are lines of text. Each line of `bangla_suggest` begins with one byte for the kind: `m`, `c`, `l` or `s`.
+- `bangla_set_shortcuts(engine, lines)` replaces the [shortcuts](#shortcuts); `bangla_shortcuts(engine)` gives them
+  back as text, released like every other string.
 - An engine may be used from several threads at once.
 
 ### Rust
@@ -183,6 +215,8 @@ let bangla = bangla_core::Engine::new(&std::fs::read("bangla.model")?).ok_or("un
 bangla.convert("ami tomake bhalobashi.");
 ```
 
+`engine.set_shortcuts(lines)` and `engine.shortcuts()` are the [shortcuts](#shortcuts), whose kind is `Kind::Shortcut`.
+
 The model is [`model/bangla.model`](../model/bangla.model); `include_bytes!` works as well. Here is a
 [longer example](../crates/bangla-core/examples/convert.rs).
 
@@ -195,7 +229,10 @@ after a number `ta` is টা, elsewhere it is তা. A few words are enough, a
 
 - `match`: a word for what was typed;
 - `completion`: a longer word that begins like it. Never the first, so Space cannot surprise anyone;
-- `literal`: spelled exactly as the fixed scheme says, for names and rare words. A list of two or more always has it.
+- `literal`: spelled exactly as the fixed scheme says, for names and rare words. A list of two or more always has it,
+  or of three or more when a shortcut is first;
+- `shortcut`: a text of the user's own for exactly these letters. Always first when there is one; one that only begins
+  with what was typed comes further down.
 
 **A roman word** is made of the letters `A`–`Z`, `a`–`z`, `^` (ঁ) and `` ` ``. Everything else ends it. `convert`
 does this for you, leaves Bangla as it is, and turns English words into Bangla too, since it cannot tell them apart.
@@ -212,6 +249,22 @@ attach(field, { engine, onLearn: () => localStorage.setItem('bangla', engine.exp
 ```
 
 The text holds words the user has written. Treat it as private, and on a server keep one engine for each user.
+
+### Shortcuts
+
+A shortcut gives a few letters a text of the user's own. `setShortcuts(lines)` replaces them all: one on a line, the
+letters, a tab, the text. The letters are 1 to 20 of `A`–`Z` and `a`–`z` and must match exactly, capitals too; the text
+is one line of up to 500 characters; there may be 500. Lines that are not a shortcut are skipped, and `shortcuts()`
+gives back what was kept, in order.
+
+```js
+engine.setShortcuts('addr\tবাড়ি ১২, রোড ৫, ধানমন্ডি\nsig\tRahim <rahim@example.com>\n');
+engine.suggest('', 'addr', 3);   // [{ text: 'বাড়ি ১২, রোড ৫, ধানমন্ডি', kind: 'shortcut' }, …]
+```
+
+Only `suggest` uses them, so `attach` shows them with a mark; `convert` and `predict` do not. They are kept apart from
+what is learned: `exportLearned` does not have them, and `forget` does not remove one. Like learned words, the engine
+keeps them in memory only, so store the text yourself.
 
 ## Versions
 

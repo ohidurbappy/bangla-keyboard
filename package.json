@@ -1,6 +1,6 @@
 {
   "name": "bangla-keyboard",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Phonetic Bangla input: transliteration, context-aware suggestions, and typing in any text field",
   "license": "MIT",
   "author": "Cubicbits",
@@ -20,7 +20,8 @@
     "web/bangla.wasm",
     "web/caret.js",
     "web/composer.js",
-    "web/picker.js"
+    "web/picker.js",
+    "web/rich.js"
   ],
   "engines": {
     "node": ">=22.3"

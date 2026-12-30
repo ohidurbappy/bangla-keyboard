@@ -41,7 +41,8 @@ export class Composer {
   /**
    * @param {HTMLTextAreaElement|HTMLInputElement} area
    * @param {import('./bangla.js').Bangla} engine may still be loading: call `engineReady` when it is done
-   * @param {{changed(), show(view), learned(), learning(): boolean, predicting(): boolean, touch(): boolean}} hooks
+   * @param {{changed(), show(view), learned(), learning(): boolean, predicting(): boolean, touch(): boolean,
+   *   keys?: EventTarget}} hooks `keys` is where to listen for keys, if the textarea itself is too late for the page
    * @param {AbortSignal} [signal] lets go of the page when aborted
    */
   constructor(area, engine, hooks, signal) {
@@ -57,7 +58,9 @@ export class Composer {
     this.#text = area.value;
     const on = (type, listener) => area.addEventListener(type, listener, { signal: this.#signal });
     // Ahead of the page's own listeners, which may send the text off on Enter.
-    area.addEventListener('keydown', e => this.#onKey(e), { capture: true, signal: this.#signal });
+    (this.#hooks.keys ?? area).addEventListener('keydown', e => {
+      if (e.composedPath()[0] === area) this.#onKey(e);
+    }, { capture: true, signal: this.#signal });
     on('beforeinput', e => this.#onBeforeInput(e));
     on('input', e => this.#onInput(e));
     on('compositionstart', () => { this.#composing = true; });

@@ -1,6 +1,7 @@
 use crate::channel::Matches;
 use crate::decoder::{self, Lexical, LM_WEIGHT};
 use crate::model::{Context, Model};
+use crate::shortcuts::Shortcuts;
 use crate::text::{self, Token};
 use crate::trie::NONE;
 use crate::user::User;
@@ -15,6 +16,8 @@ const MAX_MEMO: usize = 5000;
 const MAX_OWN: f32 = 12.0;
 /// What a word may cost more than the best one if its first part speaks for it.
 const MAX_JOIN: f32 = 4.0;
+/// Shortcuts offered at once that begin with what was typed and go on.
+const MAX_BEGUN: usize = 2;
 const YA_PHALA_R: &str = "র\u{200D}্য";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +28,8 @@ pub enum Kind {
     Completion,
     /// Spelled exactly as the fixed phonetic scheme says.
     Literal,
+    /// What a shortcut of the user's writes: any text, not only a word.
+    Shortcut,
 }
 
 #[derive(Clone, Debug)]
@@ -38,6 +43,7 @@ pub struct Suggestion {
 pub struct Engine {
     model: Model,
     user: User,
+    shortcuts: Shortcuts,
     /// Public so the evaluation tool can tune them.
     pub weights: Weights,
 }
@@ -81,7 +87,12 @@ type Memo = HashMap<String, Vec<Candidate>>;
 impl Engine {
     /// `None` if the data is not a model this version understands.
     pub fn new(model: &[u8]) -> Option<Engine> {
-        Some(Engine { model: Model::parse(model)?, user: User::default(), weights: Weights::default() })
+        Some(Engine {
+            model: Model::parse(model)?,
+            user: User::default(),
+            shortcuts: Shortcuts::default(),
+            weights: Weights::default(),
+        })
     }
 
     pub fn model(&self) -> &Model {
@@ -96,9 +107,36 @@ impl Engine {
     /// Words for `typed`, best first, given the text to the left of it.
     ///
     /// The first entry is what space should commit; it is never a completion,
-    /// so a finished word is never replaced by a longer one unasked.
+    /// so a finished word is never replaced by a longer one unasked. If `typed`
+    /// is a shortcut, the first entry is its text.
     pub fn suggest(&self, before: &str, typed: &str, max: usize) -> Vec<Suggestion> {
         if typed.is_empty() || max == 0 {
+            return Vec::new();
+        }
+        let shortcut = |text: &str, cost| Suggestion { text: text.to_string(), kind: Kind::Shortcut, cost };
+        let own = self.shortcuts.get(typed);
+        let room = max - own.is_some() as usize;
+        // One letter begins too many of them, and they never come first.
+        let begun = if typed.len() > 1 { room.saturating_sub(1).min(MAX_BEGUN) } else { 0 };
+        let begun: Vec<(&str, &str)> = self.shortcuts.begun_by(typed).take(begun).collect();
+        let mut out = self.words(before, typed, room - begun.len());
+        let best = out.first().map_or(0.0, |s| s.cost);
+        for (letters, text) in begun {
+            // Among the longer words, by what is missing.
+            let missing = (letters.len() - typed.len()) as f32;
+            let cost = best + self.weights.completion + self.weights.per_missing * missing;
+            let at = out.iter().skip(1).position(|s| s.cost > cost).map_or(out.len(), |i| i + 1);
+            out.insert(at, shortcut(text, cost));
+        }
+        out.splice(0..0, own.map(|text| shortcut(text, best - 1.0)));
+        // A shortcut may write a word that is there anyway, or what another writes.
+        keep_first_of_each(&mut out);
+        out
+    }
+
+    /// `suggest` without the shortcuts. Not empty unless `max` is 0.
+    fn words(&self, before: &str, typed: &str, max: usize) -> Vec<Suggestion> {
+        if max == 0 {
             return Vec::new();
         }
         let inside = inside_word(before);
@@ -148,12 +186,7 @@ impl Engine {
         out.extend(longer.into_sorted(Kind::Completion));
         out.sort_by(|a, b| a.cost.total_cmp(&b.cost));
         out.splice(0..0, first);
-        let mut seen: Vec<String> = Vec::new();
-        out.retain(|s| {
-            let fresh = !seen.contains(&s.text);
-            seen.push(s.text.clone());
-            fresh
-        });
+        keep_first_of_each(&mut out);
         out.truncate(max);
 
         // The literal spelling is always reachable, but not instead of the best.
@@ -433,6 +466,9 @@ impl Engine {
 
     /// Record that `word` was committed for `typed` after `before`.
     pub fn learn(&mut self, before: &str, typed: &str, word: &str) {
+        // The letters of a shortcut are no spelling of what it writes, which is
+        // learned as a word only if it is one.
+        let typed = if self.shortcuts.writes(typed, word) { "" } else { typed };
         let word = units::normalize(word);
         let Some(u) = units::tokenize(&word) else { return };
         let known = self.word_id(&word).is_some();
@@ -454,6 +490,19 @@ impl Engine {
         let lines: Vec<&str> = data.lines().filter(sound).collect();
         self.user =
             User::import(&lines.join("\n"), |w| if self.word_id(w).is_some() { None } else { units::tokenize(w) });
+    }
+
+    /// Replace the user's shortcuts: one per line, the letters (1 to 20, and
+    /// capitals count), a tab, and the text they write (up to 500 characters).
+    /// Other lines are skipped. Only `suggest` uses them: a text that is
+    /// converted as a whole may be by others.
+    pub fn set_shortcuts(&mut self, lines: &str) {
+        self.shortcuts = Shortcuts::parse(lines);
+    }
+
+    /// The shortcuts as `set_shortcuts` takes them, in the order of the letters.
+    pub fn shortcuts(&self) -> String {
+        self.shortcuts.to_text()
     }
 
     pub fn context(&self, before: &str) -> Context {
@@ -524,6 +573,16 @@ fn last_word(before: &str) -> Option<String> {
         Token::Word(w) => Some(w.to_string()),
         _ => None,
     }
+}
+
+/// Drop the entries whose text an earlier one has.
+fn keep_first_of_each(list: &mut Vec<Suggestion>) {
+    let mut seen: Vec<String> = Vec::new();
+    list.retain(|s| {
+        let fresh = !seen.contains(&s.text);
+        seen.push(s.text.clone());
+        fresh
+    });
 }
 
 /// Keeps the cheapest cost per text.

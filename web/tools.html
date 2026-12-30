@@ -83,6 +83,32 @@
         <p class="note" id="bijoy-result-note" data-t="bijoyResultNote" hidden></p>
       </div>
     </div>
+
+    <div class="word-file" id="docx">
+      <h2 data-t="docxTitle"></h2>
+      <p class="note" data-t="docxNote"></p>
+      <div class="controls">
+        <button class="text-button outlined" id="docx-choose" data-t="docxChoose"></button>
+        <input type="file" id="docx-file" accept=".docx,.docm,.dotx,.dotm,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+        <label for="docx-font" data-t="docxFont"></label>
+        <select id="docx-font">
+          <option>Nikosh</option>
+          <option>Kalpurush</option>
+          <option>SolaimanLipi</option>
+          <option>SutonnyOMJ</option>
+          <option>Nirmala UI</option>
+          <option value="" data-t="docxOther"></option>
+        </select>
+        <input type="text" id="docx-other" maxlength="31" data-label="docxFontName" data-placeholder="docxFontName" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
+      </div>
+      <div class="notes" role="status">
+        <p id="docx-result" hidden><span id="docx-state"></span> <button class="text-button primary" id="docx-save" data-t="docxSave" hidden></button></p>
+        <p id="docx-kept" hidden></p>
+        <p id="docx-unknown" class="problem" hidden></p>
+      </div>
+      <p class="problem" id="docx-problem" role="alert" hidden></p>
+      <p class="note" data-t="docxKeeps"></p>
+    </div>
   </section>
 
   <section id="section-numbers" data-label="numbers" hidden>

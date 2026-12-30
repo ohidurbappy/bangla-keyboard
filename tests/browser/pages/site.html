@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Some website</title>
+<style>
+  body { font: 18px/1.6 system-ui, "Nirmala UI", sans-serif; margin: 30px; }
+  [contenteditable], textarea, input { display: block; width: 600px; margin-bottom: 20px; padding: 10px; border: 1px solid #999; font: inherit; }
+  [contenteditable], textarea { min-height: 60px; }
+</style>
+</head>
+<body>
+<textarea id="area"></textarea>
+<input id="search" type="search">
+<input id="mail" type="text" autocomplete="email">
+<input id="password" type="password">
+<div id="rich" contenteditable="true"><p><br></p></div>
+<textarea id="own" data-bangla-typing></textarea>
+<!-- A frame as low as the editors of many forums. -->
+<iframe id="frame" srcdoc="<body style='margin:0'><div id='inner' contenteditable style='height:100%;padding:8px;font:18px system-ui'><p><br></p></div>" style="width:620px;height:110px;border:1px solid #999"></iframe>
+</body>
+</html>

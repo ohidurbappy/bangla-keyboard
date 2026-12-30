@@ -12,7 +12,7 @@ import os
 import sys
 from ctypes import c_char_p, c_size_t, c_void_p
 
-KINDS = {"m": "match", "c": "completion", "l": "literal"}
+KINDS = {"m": "match", "c": "completion", "l": "literal", "s": "shortcut"}
 
 # Strings from the library are c_void_p, because ctypes would turn a c_char_p
 # into bytes and lose the pointer that has to be released.

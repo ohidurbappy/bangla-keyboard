@@ -1,4 +1,4 @@
-// Bangla typing for any <textarea> or text <input>, on any page.
+// Bangla typing for any <textarea>, text <input> or rich text editor, on any page.
 // Guide: docs/api.md.
 //
 //   import { attach } from 'https://ohidurbappy.github.io/bangla-keyboard/web/attach.js';
@@ -8,6 +8,7 @@ import { Bangla } from './bangla.js';
 import { CaretMirror } from './caret.js';
 import { Composer } from './composer.js';
 import { Picker } from './picker.js';
+import { HIGHLIGHT, RichComposer } from './rich.js';
 
 export { Bangla };
 
@@ -16,10 +17,14 @@ const LABELS = {
   next: 'Next word',
   keep: 'Keep the English letters (Esc)',
   completion: 'Longer than what you typed',
+  shortcut: 'Your shortcut',
 };
 
-/** What the browser should not do to roman letters that stand for Bangla. */
-const PLAIN = { autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' };
+/**
+ * What the browser should not do to roman letters that stand for Bangla. The last
+ * one tells the Bangla Keyboard extension that the field needs no help.
+ */
+const PLAIN = { autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', 'data-bangla-typing': '' };
 
 /** What decides where the text of a field goes. */
 const TEXT_STYLE = [
@@ -51,6 +56,7 @@ const STYLE = `
 .word, .keep span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key { min-width: 12px; color: var(--quiet); font: 12px/1 system-ui, sans-serif; }
 .completion .word { color: var(--quiet); }
+.picker:not(.next) .shortcut:first-child { font-size: 17px; font-weight: 500; }
 .option svg { width: 14px; height: 14px; margin-left: auto; color: var(--quiet);
   fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .option:hover, .option[aria-selected=true] { background: var(--soft); }
@@ -66,10 +72,23 @@ kbd { font: inherit; }
   .candidates { display: flex; overflow-x: auto; scrollbar-width: none; }
   .option, .picker:not(.next) .option:first-child { flex: none; min-height: 46px; padding: 0 14px; font-size: 19px; }
   .key, .option svg, kbd { display: none; }
+  .shortcut .word { max-width: 60vw; }
+}
+/* A frame too low for a list, as many editors of forums are: a row. */
+@media (pointer: fine) and (max-height: 400px) {
+  .picker { flex-direction: row; max-width: calc(100vw - 12px); padding: 3px; }
+  .candidates { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .option, .picker:not(.next) .option:first-child { flex: none; gap: 6px; min-height: 32px; padding: 0 9px;
+    font-size: 17px; font-weight: inherit; }
+  .option svg { display: none; }
+  .shortcut .word { max-width: 60vw; }
+  .keep { flex: none; align-items: center; margin: 0 0 0 3px; padding: 0 8px; border-top: 0; border-left: 1px solid var(--line); }
+  .keep span { display: none; }
 }`;
 
 const MARKUP = `
-<svg hidden><symbol id="i-longer" viewBox="0 0 24 24"><path d="M5 12h13M13 7l5 5-5 5"/></symbol></svg>
+<svg hidden><symbol id="i-longer" viewBox="0 0 24 24"><path d="M5 12h13M13 7l5 5-5 5"/></symbol>
+<symbol id="i-shortcut" viewBox="0 0 24 24"><path d="M13 3.5L5.5 13.5h6l-.5 7 7.5-10h-6z"/></symbol></svg>
 <div class="mirror" aria-hidden="true" hidden></div>
 <div class="say" aria-live="polite"></div>
 <div class="picker" hidden>
@@ -77,26 +96,49 @@ const MARKUP = `
   <button class="keep" type="button" tabindex="-1"><kbd>Esc</kbd> <span></span></button>
 </div>`;
 
+/** The letters that a word is about to replace, in rich text, which has no mirror to draw them in. */
+const UNDERLINE = `::highlight(${HIGHLIGHT}) { text-decoration: underline; text-decoration-thickness: 2px;
+  text-decoration-color: var(--bangla-accent, light-dark(#0b6b52, #62c4a4)); text-underline-offset: 3px; }`;
+
 const fields = new WeakMap();
+const underlined = new WeakSet();
 let shared = null;
+
+/** Whether `attach` takes this element. */
+export function canAttach(field) {
+  return ['textarea', 'text', 'search'].includes(field?.type) || isRich(field);
+}
+
+/** Rich text is attached where it begins: at the element that says `contenteditable`. */
+const isRich = field => Boolean(field?.isContentEditable) && !field.parentElement?.isContentEditable;
 
 /**
  * Let the user type Bangla in `field`. Ctrl+Space switches to English and back.
  *
- * @param {HTMLTextAreaElement|HTMLInputElement} field an input must be of type text or search
+ * @param {HTMLTextAreaElement|HTMLInputElement|HTMLElement} field an input must be of type text or search, and
+ *   any other element must be the one that is `contenteditable`
  * @param {object} [options]
  * @param {Bangla} [options.engine] the engine to use; all fields share one by default
  * @param {boolean} [options.enabled] false to start in English
  * @param {boolean} [options.shortcut] false to leave Ctrl+Space alone
  * @param {boolean} [options.learning] false not to learn from what is written
  * @param {boolean} [options.predictions] false not to suggest next words
+ * @param {boolean} [options.attributes] false to leave the field's own `spellcheck` and the like as they are
+ * @param {EventTarget} [options.keys] where to listen for keys, if the page would act on them before the field
  * @param {(enabled: boolean) => void} [options.onToggle] the language changed
  * @param {() => void} [options.onLearn] there is something new in `engine.exportLearned()`
  * @param {Partial<typeof LABELS>} [options.labels] texts for screen readers and tooltips
+ *
+ * Shortcuts of the user's own are those given to the engine: `field.engine.setShortcuts(lines)`.
  * @returns {Field} the same one if the field is attached already
  */
 export function attach(field, options = {}) {
   if (!fields.has(field)) fields.set(field, new Field(field, options));
+  return fields.get(field);
+}
+
+/** What `attach` returned for this field, if it is attached. @returns {Field|undefined} */
+export function attachedTo(field) {
   return fields.get(field);
 }
 
@@ -108,6 +150,7 @@ export class Field {
   ready;
 
   #area;
+  #rich;
   #options;
   #composer;
   #picker;
@@ -120,25 +163,30 @@ export class Field {
 
   /** @private use `attach` */
   constructor(area, options) {
-    if (!['textarea', 'text', 'search'].includes(area?.type)) {
-      throw new TypeError('attach() needs a <textarea> or a text <input>');
+    if (!canAttach(area)) {
+      throw new TypeError('attach() needs a <textarea>, a text <input> or an element that is contenteditable');
     }
     this.#area = area;
-    this.#options = { enabled: true, shortcut: true, learning: true, predictions: true, ...options };
+    this.#rich = isRich(area);
+    this.#options = { enabled: true, shortcut: true, learning: true, predictions: true, attributes: true, ...options };
     this.engine = options.engine ?? (shared ??= new Bangla());
 
-    this.#attributes = Object.keys(PLAIN).map(name => [name, area.getAttribute(name)]);
-    for (const [name, value] of Object.entries(PLAIN)) area.setAttribute(name, value);
+    const plain = this.#options.attributes ? PLAIN : {};
+    this.#attributes = Object.keys(plain).map(name => [name, area.getAttribute(name)]);
+    for (const [name, value] of Object.entries(plain)) area.setAttribute(name, value);
 
     this.#build();
-    this.#composer = new Composer(area, this.engine, {
+    const hooks = {
       changed() {},
       show: view => this.#show(view),
+      moved: () => this.#place(),
       learned: () => this.#options.onLearn?.(),
       learning: () => this.#options.learning,
       predicting: () => this.#options.predictions,
       touch: () => matchMedia('(pointer: coarse)').matches,
-    }, this.#end.signal);
+      keys: this.#options.keys,
+    };
+    this.#composer = new (this.#rich ? RichComposer : Composer)(area, this.engine, hooks, this.#end.signal);
     this.#composer.bangla = this.#options.enabled;
     this.#listen();
 
@@ -208,6 +256,7 @@ export class Field {
         this.toggle();
       }
     }, { signal });
+    if (this.#rich) this.#underline();
     // Whoever leaves the field, by the Send button for one, is done with the word.
     // Leaving the window does not count: the field is still the active one then.
     this.#area.addEventListener('blur', () => {
@@ -219,6 +268,18 @@ export class Field {
     addEventListener('scroll', place, { signal, capture: true, passive: true });
     addEventListener('resize', place, { signal });
     globalThis.visualViewport?.addEventListener('resize', place, { signal });
+  }
+
+  /** Once per document: its style sheets are the only ones that reach into the text. */
+  #underline() {
+    const root = this.#area.getRootNode();
+    if (underlined.has(root) || !globalThis.CSS?.highlights) return;
+    underlined.add(root);
+    try {
+      const sheet = new (root.defaultView ?? window).CSSStyleSheet();
+      sheet.replaceSync(UNDERLINE);
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    } catch { /* then the letters are not underlined */ }
   }
 
   #show(view) {
@@ -245,6 +306,10 @@ export class Field {
     if (!view) return;
     const area = this.#area;
     const box = area.getBoundingClientRect();
+    if (this.#rich) {
+      this.#picker.place(this.#composer.box(), { left: 0, right: innerWidth, top: box.top, bottom: box.bottom });
+      return;
+    }
     const style = getComputedStyle(area);
     for (const name of TEXT_STYLE) this.#mirror.style.setProperty(name, style.getPropertyValue(name));
     if (area.type !== 'textarea') this.#mirror.style.setProperty('white-space', 'pre');

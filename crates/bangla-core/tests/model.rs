@@ -475,6 +475,107 @@ fn learns_a_choice_and_survives_a_round_trip() {
 }
 
 #[test]
+fn a_shortcut_comes_first() {
+    let mut e = fresh();
+    let address = "বাড়ি ১২, রোড ৫, ধানমন্ডি, ঢাকা";
+    e.set_shortcuts(&format!("addr\t{address}\nbd\tবাংলাদেশ\nBd\tBangladesh\nami\tআমি\n"));
+    let list = e.suggest("আমার ", "addr", 7);
+    assert_eq!((list[0].text.as_str(), list[0].kind), (address, Kind::Shortcut));
+    // The words are still there, and so is the exact spelling.
+    assert_eq!(list.len(), 7);
+    assert!(list[1..].iter().all(|s| s.kind != Kind::Shortcut));
+    assert_eq!(list.iter().filter(|s| s.kind == Kind::Literal).count(), 1);
+    assert_eq!(list[1].text, fresh().suggest("আমার ", "addr", 7)[0].text);
+
+    // Capitals count, as they do in the fixed scheme.
+    assert_eq!(e.suggest("", "bd", 3)[0].text, "বাংলাদেশ");
+    assert_eq!(e.suggest("", "Bd", 3)[0].text, "Bangladesh");
+    assert!(e.suggest("", "BD", 7).iter().all(|s| s.kind != Kind::Shortcut));
+    assert!(e.suggest("", "Addr", 7).iter().all(|s| s.kind != Kind::Shortcut));
+
+    // Never more than were asked for, and the exact spelling as soon as there
+    // is room for a word besides the best one.
+    for max in 1..8 {
+        let list = e.suggest("", "addr", max);
+        assert_eq!((list.len(), list[0].text.as_str()), (max, address), "{max}");
+        assert_eq!(list.iter().any(|s| s.kind == Kind::Literal), max > 2, "{max}");
+    }
+    assert!(e.suggest("", "addr", 0).is_empty());
+
+    // What a shortcut writes is not offered a second time as a word.
+    let list = e.suggest("", "ami", 7);
+    assert_eq!((list[0].text.as_str(), list[0].kind), ("আমি", Kind::Shortcut));
+    assert_eq!(list.iter().filter(|s| s.text == "আমি").count(), 1);
+}
+
+#[test]
+fn a_shortcut_that_is_begun_comes_later() {
+    let mut e = fresh();
+    e.set_shortcuts("addr\tঠিকানা এক\naddress\tঠিকানা দুই\nadmin\tঠিকানা তিন\nax\tচার\n");
+    let plain = fresh();
+    for (typed, texts) in
+        [("ad", vec!["ঠিকানা এক", "ঠিকানা দুই"]), ("add", vec!["ঠিকানা এক", "ঠিকানা দুই"]), ("adm", vec!["ঠিকানা তিন"])]
+    {
+        for max in 1..9 {
+            let list = e.suggest("", typed, max);
+            let own: Vec<&str> = list.iter().filter(|s| s.kind == Kind::Shortcut).map(|s| s.text.as_str()).collect();
+            assert_eq!(list[0].text, plain.suggest("", typed, max)[0].text, "{typed} {max}");
+            assert_eq!(list.len(), max.min(plain.suggest("", typed, 9).len() + own.len()), "{typed} {max}");
+            assert_eq!(own, texts[..own.len()], "{typed} {max}");
+            assert_eq!(own.len(), texts.len().min(max - 1), "{typed} {max}");
+            assert!(list.iter().any(|s| s.kind == Kind::Literal) || max - own.len() == 1, "{typed} {max}");
+        }
+    }
+    // One letter begins too many.
+    assert!(e.suggest("", "a", 7).iter().all(|s| s.kind != Kind::Shortcut));
+    // The one that is typed out comes first, and the longer one after it.
+    let list = e.suggest("", "addr", 7);
+    assert_eq!(list[0].text, "ঠিকানা এক");
+    assert!(list[1..].iter().any(|s| s.text == "ঠিকানা দুই"));
+}
+
+#[test]
+fn shortcuts_are_for_typing_only() {
+    let mut e = fresh();
+    let plain = fresh();
+    e.set_shortcuts("bd\tবাংলাদেশ\nami\tAMI\n");
+    for text in ["ami bd theke", "ami"] {
+        assert_eq!(e.convert(text), plain.convert(text));
+        assert_eq!(e.convert_prose(text), plain.convert_prose(text));
+        assert_eq!(e.convert_part(text), plain.convert_part(text));
+    }
+    assert_eq!(e.predict("আমি ", 5), plain.predict("আমি ", 5));
+}
+
+#[test]
+fn shortcuts_and_learning_keep_apart() {
+    let mut e = fresh();
+    let lines = "addr\tবাড়ি ১২, রোড ৫\nbd\tবাংলাদেশ\nsig\tRahim <rahim@example.com> 👨\u{200D}👩\u{200D}👧\n";
+    e.set_shortcuts(&format!("no tab\n{lines}"));
+    assert_eq!(e.shortcuts(), lines);
+
+    // Texts that are no words teach nothing, and the letters are no spelling.
+    e.learn("আমার ", "addr", "বাড়ি ১২, রোড ৫");
+    e.learn("", "sig", "Rahim <rahim@example.com> 👨\u{200D}👩\u{200D}👧");
+    assert_eq!(e.export_user(), "");
+    e.learn("আমার ", "bd", "বাংলাদেশ");
+    e.learn("আমার ", "b", "বাংলাদেশ");
+    let learned = e.export_user();
+    assert!(learned.contains("\tw\tবাংলাদেশ\n") && learned.contains("\tn\tআমার\tবাংলাদেশ\n"), "{learned}");
+    assert!(!learned.contains("\tp\t"), "{learned}");
+
+    // Neither forgets the other.
+    e.forget("বাংলাদেশ");
+    e.import_user("");
+    assert_eq!((e.export_user().as_str(), e.shortcuts().as_str()), ("", lines));
+    e.learn("", "jhingtukoli", "ঝিংটুকলি");
+    e.set_shortcuts("");
+    assert_eq!(e.shortcuts(), "");
+    assert_eq!(e.suggest("", "jhingtukoli", 3)[0].text, "ঝিংটুকলি");
+    assert!(e.suggest("", "bd", 7).iter().all(|s| s.kind != Kind::Shortcut));
+}
+
+#[test]
 fn hostile_input_is_harmless() {
     let e = engine();
     let long = "bhalobasha".repeat(100);

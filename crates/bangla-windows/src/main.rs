@@ -32,10 +32,12 @@ use crate::popup::Place;
 use crate::store::{Settings, Store};
 use crate::tray::{Choice, Tray};
 use std::cell::{Cell, RefCell};
+use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
 use windows_sys::core::{w, PCWSTR};
 use windows_sys::Win32::Foundation::{
     CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, WPARAM,
@@ -45,6 +47,7 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows_sys::Win32::System::RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION};
 use windows_sys::Win32::System::Threading::CreateMutexW;
+use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// The language model, part of the program.
@@ -72,6 +75,10 @@ const WELCOME: u32 = WM_APP + 9;
 
 /// The timer that runs while the clipboard is being converted.
 const SLOW: usize = 1;
+/// The timer for looking at the file of text shortcuts, which the user edits
+/// in a program of their choice.
+const WATCH: usize = 2;
+const WATCH_MS: u32 = 2000;
 /// A conversion that takes longer than this is worth a word to the user.
 const SLOW_MS: u32 = 1500;
 
@@ -95,6 +102,8 @@ struct App {
     hook: hook::Handle,
     /// A thread is converting the clipboard.
     converting: bool,
+    /// The file of text shortcuts as the hook knows it.
+    shortcuts_stamp: Option<(SystemTime, u64)>,
     taskbar_created: u32,
 }
 
@@ -136,7 +145,9 @@ fn main() {
     let window = create_window();
     WINDOW.store(window as isize, Ordering::Relaxed);
     popup::create();
-    let Some(hook) = hook::Handle::start(&settings, store.learned()) else {
+    // Before the file is read: a change in between is then seen later.
+    let shortcuts_stamp = store.shortcuts_stamp();
+    let Some(hook) = hook::Handle::start(&settings, store.learned(), store.shortcuts()) else {
         tray::error("Windows did not allow Bangla IME to read the keyboard.");
         return;
     };
@@ -146,9 +157,10 @@ fn main() {
         tray.balloon("Bangla IME is on", "Type Bangla by sound in any program. Ctrl+Space switches to English.");
     }
     let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
-    let app = App { store, settings, tray, hook, converting: false, taskbar_created };
+    let app = App { store, settings, tray, hook, converting: false, shortcuts_stamp, taskbar_created };
     app.save_settings();
     APP.set(Some(app));
+    unsafe { SetTimer(window, WATCH, WATCH_MS, None) };
     if package::family().is_some() {
         package::come_back_after_updates();
         if by_hand {
@@ -233,6 +245,9 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, wparam: WPARAM,
             with(|a| a.hook.send(Command::Pick { version: wparam as u32, index: lparam as usize }));
         }
         CONVERTED => converted(window),
+        WM_TIMER if wparam == WATCH => {
+            with(App::follow_shortcuts);
+        }
         WM_TIMER if wparam == SLOW => {
             KillTimer(window, SLOW);
             with(|a| {
@@ -359,6 +374,7 @@ fn open_menu(window: HWND, at: POINT) {
         }
         Some(Choice::Tools) => open_tools(),
         Some(Choice::Convert(conversion)) => convert(window, conversion),
+        Some(Choice::TextShortcuts) => edit_shortcuts(),
         Some(Choice::Learning) => {
             with(|a| {
                 a.settings.learning = !a.settings.learning;
@@ -382,6 +398,29 @@ fn open_menu(window: HWND, at: POINT) {
 fn open_tools() {
     if let Some(store) = with(|a| a.store.clone()) {
         tools::open(move || store.learned());
+    }
+}
+
+/// Open the file of text shortcuts in Notepad. What is saved there is noticed
+/// by the timer.
+fn edit_shortcuts() {
+    let Some(file) = with(|a| a.store.shortcuts_file()) else { return };
+    let opened = file.and_then(|file| {
+        let file: Vec<u16> = file.as_os_str().encode_wide().chain([0]).collect();
+        let quoted: Vec<u16> = [&[b'"' as u16][..], &file[..file.len() - 1], &[b'"' as u16, 0]].concat();
+        let open = |program: PCWSTR, argument: PCWSTR| unsafe {
+            // More than 32 means that it worked.
+            ShellExecuteW(null_mut(), w!("open"), program, argument, null(), SW_SHOWNORMAL) as usize > 32
+        };
+        // Whatever else opens text files may not know the file is UTF-8.
+        if open(w!("notepad.exe"), quoted.as_ptr()) || open(file.as_ptr(), null()) {
+            Ok(())
+        } else {
+            Err(std::io::Error::last_os_error())
+        }
+    });
+    if let Err(e) = opened {
+        dialog(|| tray::error(&format!("The file of shortcuts could not be opened.\n\n{e}")));
     }
 }
 
@@ -441,6 +480,15 @@ fn toggle_startup(exe: PathBuf, on: bool) {
 }
 
 impl App {
+    /// Hand the text shortcuts to the hook if their file has changed.
+    fn follow_shortcuts(&mut self) {
+        let stamp = self.store.shortcuts_stamp();
+        if stamp != self.shortcuts_stamp {
+            self.shortcuts_stamp = stamp;
+            self.hook.send(Command::SetTextShortcuts(self.store.shortcuts()));
+        }
+    }
+
     fn save_settings(&self) {
         self.report(self.store.save_settings(self.settings));
     }

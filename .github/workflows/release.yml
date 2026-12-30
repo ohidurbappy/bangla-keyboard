@@ -44,6 +44,8 @@ jobs:
 
       - run: cargo test --release --workspace --locked
 
+      - run: node --test tests/js/
+
       - run: cargo build --release --locked -p bangla-windows
 
       - name: Collect the files
@@ -52,6 +54,13 @@ jobs:
           cp target/release/BanglaKeyboard.exe release/
           git archive --format=zip --output=release/bangla-keyboard-web.zip HEAD \
             index.html privacy.html manifest.json sw.js web model assets LICENSE
+
+      # The stores of the browsers have no pre-releases either.
+      - name: Package the browser extension
+        if: ${{ !contains(steps.version.outputs.number, '-') }}
+        run: |
+          node packaging/extension/build.mjs
+          cp dist/bangla-keyboard-extension-*.zip release/
 
       # Not part of the release: nobody can install it before the Store signs it.
       # The Store has no pre-releases.

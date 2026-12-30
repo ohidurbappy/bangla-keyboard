@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rich text</title>
+<style>
+  body { font: 18px/1.6 system-ui, "Nirmala UI", sans-serif; margin: 30px; }
+  [contenteditable], textarea { display: block; width: 600px; min-height: 80px; margin-bottom: 20px; padding: 10px; border: 1px solid #999; font: inherit; }
+  #pre, #late { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="plain" contenteditable="true"><p><br></p></div>
+<div id="pre" contenteditable="true"></div>
+<div id="late" contenteditable="true"></div>
+<textarea id="area"></textarea>
+<script type="module">
+  import { attach, Bangla } from '../../../web/attach.js';
+
+  const engine = new Bangla();
+  window.fields = {};
+  for (const id of ['plain', 'pre', 'late', 'area']) window.fields[id] = attach(document.getElementById(id), { engine });
+
+  // An editor that writes the text itself, and only a moment after the key, as Lexical does.
+  const late = document.getElementById('late');
+  late.addEventListener('beforeinput', e => {
+    const data = e.inputType === 'insertParagraph' ? '\n' : e.data;
+    if (e.inputType !== 'insertText' && e.inputType !== 'insertParagraph') return;
+    e.preventDefault();
+    const [range = getSelection().getRangeAt(0)] = e.getTargetRanges();
+    const { startContainer, startOffset, endContainer, endOffset } = range;
+    queueMicrotask(() => {
+      const live = document.createRange();
+      live.setStart(startContainer, startOffset);
+      live.setEnd(endContainer, endOffset);
+      live.deleteContents();
+      // A new text node each time, as editors that draw from a model of their own make.
+      const at = offsetIn(late, live);
+      const text = late.textContent.slice(0, at) + data + late.textContent.slice(at);
+      const caret = at + data.length;
+      // The line break at the end keeps an empty last line open, as editors do.
+      late.replaceChildren(document.createTextNode(text), document.createElement('br'));
+      getSelection().collapse(late.firstChild, caret);
+    });
+  });
+  function offsetIn(root, range) {
+    const before = document.createRange();
+    before.selectNodeContents(root);
+    before.setEnd(range.startContainer, range.startOffset);
+    return before.toString().length;
+  }
+
+  /** What a test wants to know about the field `id`. */
+  window.look = id => {
+    const field = document.getElementById(id);
+    const picker = [...document.querySelectorAll('bangla-typing')].map(host => host.shadowRoot.querySelector('.picker')).find(p => !p.hidden);
+    const options = [...picker?.querySelectorAll('.option') ?? []];
+    const box = picker?.getBoundingClientRect();
+    const caret = getSelection().rangeCount ? getSelection().getRangeAt(0).getBoundingClientRect() : null;
+    return {
+      // Without the line break that only keeps the last line open.
+      text: (field.value ?? field.innerText.replace(/\n$/, '')).replaceAll('\u00a0', ' '),
+      list: picker ? options.map(o => o.querySelector('.word').textContent) : null,
+      active: options.findIndex(o => o.getAttribute('aria-selected') === 'true'),
+      next: Boolean(picker?.classList.contains('next')),
+      keep: picker?.querySelector('.keep span').textContent ?? null,
+      box: box && { left: box.left, top: box.top, bottom: box.bottom },
+      caret: caret && { left: caret.left, top: caret.top, bottom: caret.bottom },
+      underlined: CSS.highlights?.has('bangla-typing') ? [...CSS.highlights.get('bangla-typing')][0]?.toString() : null,
+      learned: engine.exportLearned(),
+    };
+  };
+
+  await engine.load();
+  window.ready = true;
+</script>
+</body>
+</html>

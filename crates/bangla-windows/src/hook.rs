@@ -40,6 +40,8 @@ pub enum Command {
     SetShortcut(Shortcut),
     SetLearning(bool),
     ForgetLearned,
+    /// The user's text shortcuts, as the engine takes them.
+    SetTextShortcuts(String),
     /// Entry `index` of the frame with `version` was clicked.
     Pick {
         version: u32,
@@ -106,13 +108,14 @@ pub struct Handle {
 
 impl Handle {
     /// `None` if Windows refuses the hook.
-    pub fn start(settings: &Settings, learned: String) -> Option<Handle> {
+    pub fn start(settings: &Settings, learned: String, text_shortcuts: String) -> Option<Handle> {
         let (on, learning, shortcut) = (settings.bangla, settings.learning, settings.shortcut);
         let (commands, inbox) = mpsc::channel();
         let (ready, started) = mpsc::channel();
         let thread = std::thread::spawn(move || {
             let mut engine = Engine::new(MODEL).expect("the built-in model is valid");
             engine.import_user(&learned);
+            engine.set_shortcuts(&text_shortcuts);
             let typist = Typist::new(Composer::new(on, learning), engine, shortcut);
             let hooked = !typist.keyboard.is_null();
             TYPIST.set(Some(typist));
@@ -292,6 +295,12 @@ impl Typist {
             Command::ForgetLearned => {
                 self.engine.import_user("");
                 self.save();
+                return Vec::new();
+            }
+            Command::SetTextShortcuts(lines) => {
+                self.engine.set_shortcuts(&lines);
+                self.composer.look_again();
+                self.changed();
                 return Vec::new();
             }
             Command::Pick { version, index } => self.composer.pick(version, index, &mut self.engine),

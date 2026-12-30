@@ -195,6 +195,79 @@ html {
   padding-block: 0;
 }
 
+/* ---- Word files ---- */
+
+/* Only from Bijoy. The other way, every run with English in it would have to become several. */
+#section-bijoy:has(#to-bijoy:checked) .word-file {
+  display: none;
+}
+
+.word-file {
+  border-radius: 10px;
+}
+
+.word-file.over {
+  outline: 2px dashed var(--accent);
+  outline-offset: 0.75rem;
+}
+
+.word-file :is(select, input[type="text"]) {
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.word-file input[type="text"] {
+  width: 12rem;
+}
+
+.word-file .notes {
+  max-width: 44rem;
+  margin: 1rem 0;
+}
+
+#docx-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  font-size: 1rem;
+}
+
+#docx-result span {
+  flex: 1 1 16rem;
+}
+
+#docx-result .primary {
+  margin-left: 0;
+}
+
+#docx-result.working::before {
+  content: "";
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #docx-result.working::before {
+    animation: turn 0.8s linear infinite;
+  }
+
+  @keyframes turn {
+    to {
+      rotate: 1turn;
+    }
+  }
+}
+
 /* ---- numbers and dates ---- */
 
 .field input {

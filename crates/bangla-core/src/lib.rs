@@ -4,10 +4,11 @@
 //! plausible the typed letters are as a spelling of it (`channel`), and by how
 //! likely the word is after what has already been written (`model`), adjusted
 //! by the user's own habits (`user`). `rules` is the deterministic fallback
-//! that can write anything.
+//! that can write anything, and `shortcuts` are letters to which the user has
+//! given a text.
 //!
-//! `bijoy`, `clean`, `numbers` and `calendar` are tools for text that is
-//! already written, and need no model.
+//! `bijoy`, `docx`, `clean`, `numbers` and `calendar` are tools for text that
+//! is already written, and need no model.
 //!
 //! No dependencies, no I/O, no unsafe: it builds wherever `std` does,
 //! including `wasm32-unknown-unknown`.
@@ -18,10 +19,12 @@ pub mod calendar;
 pub mod channel;
 pub mod clean;
 mod decoder;
+pub mod docx;
 mod engine;
 pub mod model;
 pub mod numbers;
 pub mod rules;
+mod shortcuts;
 pub mod text;
 pub mod trie;
 pub mod units;

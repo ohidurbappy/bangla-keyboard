@@ -218,6 +218,19 @@ mod tests {
         assert_eq!(seen, want);
     }
 
+    /// A text shortcut may write anything.
+    #[test]
+    fn any_text_is_sent_as_its_characters() {
+        let text = "ক খ, a@b.com 😀";
+        let inputs = batch(&[Out::Text(text.into())], &event(0, 0, 0));
+        let keys: Vec<_> = inputs.iter().map(|i| unsafe { i.Anonymous.ki }).collect();
+        assert!(keys.iter().all(|k| k.wVk == 0 && k.dwFlags & KEYEVENTF_UNICODE != 0 && k.dwExtraInfo == OWN_INPUT));
+        let pressed: Vec<u16> = keys.iter().filter(|k| k.dwFlags & KEYEVENTF_KEYUP == 0).map(|k| k.wScan).collect();
+        let released: Vec<u16> = keys.iter().filter(|k| k.dwFlags & KEYEVENTF_KEYUP != 0).map(|k| k.wScan).collect();
+        assert_eq!(String::from_utf16(&pressed).unwrap(), text);
+        assert_eq!(pressed, released);
+    }
+
     #[test]
     fn a_release_pairs_with_its_press() {
         // Num Lock off changes the virtual key, not the key.

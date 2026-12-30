@@ -19,6 +19,7 @@ pub enum Choice {
     Shortcut(Shortcut),
     Tools,
     Convert(Conversion),
+    TextShortcuts,
     Learning,
     Forget,
     Startup,
@@ -27,7 +28,7 @@ pub enum Choice {
 }
 
 /// Menu commands are 1 plus an index into this.
-const CHOICES: [Choice; 15] = [
+const CHOICES: [Choice; 16] = [
     Choice::Toggle,
     Choice::Tools,
     Choice::Learning,
@@ -43,6 +44,7 @@ const CHOICES: [Choice; 15] = [
     Choice::Convert(Conversion::UnicodeToBijoy(Fonts::Newer)),
     Choice::Convert(Conversion::UnicodeToBijoy(Fonts::Older)),
     Choice::Convert(Conversion::BanglishToBangla),
+    Choice::TextShortcuts,
 ];
 
 pub fn wide(s: &str) -> Vec<u16> {
@@ -176,6 +178,7 @@ fn build(settings: &Settings, starts_with_windows: bool) -> HMENU {
         convert(Conversion::BanglishToBangla, "B&anglish to Bangla");
         AppendMenuW(menu, MF_POPUP, conversions as usize, w!("&Convert clipboard"));
         line();
+        add(menu, Choice::TextShortcuts, false, "Te&xt shortcuts\u{2026}");
         add(menu, Choice::Learning, settings.learning, "&Learn from my typing");
         add(menu, Choice::Forget, false, "&Forget learned words\u{2026}");
         line();
@@ -223,14 +226,15 @@ Capitals choose the letter: t ত, T ট, d দ, D ড, n ন, N ণ, S শ, Sh 
 Also ng ং, ^ ঁ, rri ঋ, and ` keeps two letters from joining.\n\
 \n\
 The menu of the অ icon near the clock has tools for finished text: Bijoy, English letters to Bangla, wrong \
-characters, numbers and dates.\n\
+characters, numbers and dates. Text shortcuts, in the same menu, are letters of your choice that write a text \
+of your own: addr for your address.\n\
 \n\
 Click the icon to switch between Bangla and English.";
 
 const PRIVACY: &str = "\
 Private by design: this program sends nothing anywhere and logs no keystrokes. It saves only your settings and, \
-while \u{201C}Learn from my typing\u{201D} is on, the Bangla words you write and how you spell them. Password \
-fields are left alone where Windows can tell them apart.\n\
+while \u{201C}Learn from my typing\u{201D} is on, the Bangla words you write and how you spell them. Your text \
+shortcuts are a file that only you write. Password fields are left alone where Windows can tell them apart.\n\
 \n\
 The clipboard is read only when you choose \u{201C}Convert clipboard\u{201D}, and not if it is marked as private. \
 The clipboard history of Windows, if on, keeps the result and may sync it.";

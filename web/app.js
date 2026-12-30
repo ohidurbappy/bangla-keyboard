@@ -6,6 +6,7 @@ import { Composer } from './composer.js';
 import { countCharacters, countWords } from './count.js';
 import { Drafts, newId, titleOf } from './drafts.js';
 import { setUpTools } from './editor-tools.js';
+import { setUpShortcuts } from './shortcuts.js';
 import { fillHelp } from './help.js';
 import { ago, defaultLanguage, number, t, translate } from './i18n.js';
 import { icon, Picker } from './picker.js';
@@ -77,7 +78,8 @@ function showView(view) {
   const { area } = composer;
   app.classList.toggle('choosing', view !== null);
   if (view) {
-    const active = picker.render(view, { candidates: t('candidates'), next: t('next'), keep: t('keep'), completion: t('completion') });
+    const labels = { candidates: t('candidates'), next: t('next'), keep: t('keep'), completion: t('completion'), shortcut: t('shortcut') };
+    const active = picker.render(view, labels);
     if (active) area.setAttribute('aria-activedescendant', active);
     else area.removeAttribute('aria-activedescendant');
     placePicker(true);
@@ -182,6 +184,7 @@ async function startEngine() {
       showStatus();
     });
     engine.importLearned(store.get('learned') ?? '');
+    shortcuts.load();
     engine.suggest('', 'a', 1); // the first call is slow; better now than under the user's first key
     composer.engineReady();
   } catch (error) {
@@ -194,6 +197,9 @@ async function startEngine() {
 byId('retry').addEventListener('click', loadEngine);
 
 const saveLearnedSoon = soon(() => store.set('learned', engine.exportLearned()), 1000);
+
+const shortcuts = setUpShortcuts(engine);
+byId('shortcuts-open').addEventListener('click', () => shortcuts.open());
 
 // ---- drafts ----
 
@@ -269,6 +275,7 @@ document.addEventListener('visibilitychange', () => {
 
 store.onForeignChange((key, value) => {
   if (key === 'learned' && engine.ready) engine.importLearned(value ?? '');
+  if (key === 'shortcuts') shortcuts.load();
   if (key === 'settings') {
     Object.assign(settings, store.getJson('settings'));
     applySettings();
@@ -438,7 +445,10 @@ const learnedNow = () => (engine.ready ? engine.exportLearned() : store.get('lea
 
 byId('export').addEventListener('click', () => {
   saveEverything();
-  const backup = { app: 'bangla-keyboard', version: 1, saved: new Date().toISOString(), drafts: drafts.list(), learned: learnedNow() };
+  const backup = {
+    app: 'bangla-keyboard', version: 1, saved: new Date().toISOString(),
+    drafts: drafts.list(), learned: learnedNow(), shortcuts: shortcuts.lines(),
+  };
   saveFile(`bangla-keyboard-${backup.saved.slice(0, 10)}.json`, JSON.stringify(backup, null, 1), 'application/json');
 });
 
@@ -461,7 +471,9 @@ byId('import-file').addEventListener('change', async e => {
   const learned = `${typeof backup.learned === 'string' ? backup.learned : ''}\n${learnedNow()}`;
   if (engine.ready) engine.importLearned(learned);
   const n = drafts.merge(backup.drafts);
-  const complete = store.set('learned', learned) && !drafts.full;
+  // Backups from before version 1.2 have none.
+  const kept = shortcuts.merge(typeof backup.shortcuts === 'string' ? backup.shortcuts : '');
+  const complete = store.set('learned', learned) && kept && !drafts.full;
   toast(complete ? t('restored', { n }) : t('restoreFull'));
   showStatus();
   if (composer.area.value.trim()) showDrafts();

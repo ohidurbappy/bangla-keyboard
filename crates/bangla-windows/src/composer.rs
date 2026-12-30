@@ -389,6 +389,13 @@ impl Composer {
         self.protected = true;
     }
 
+    /// The engine may now have other words for the letters.
+    pub fn look_again(&mut self) {
+        if !self.roman.is_empty() {
+            self.edit(|_| {});
+        }
+    }
+
     /// Forget the predictions if they are still up.
     pub fn stop_predicting(&mut self) {
         if self.predicting {

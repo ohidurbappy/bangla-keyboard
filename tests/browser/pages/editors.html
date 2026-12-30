@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Editors from their makers</title>
+<!-- For tests/browser/sites.mjs: editors that have no page of their own to try
+     them on. They come from the internet, so this is not for the tests. -->
+<link rel="stylesheet" href="https://unpkg.com/quill@2.0.3/dist/quill.snow.css">
+<link rel="stylesheet" href="https://unpkg.com/trix@2.1.15/dist/trix.css">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 700px; margin: 20px auto; }
+  section { margin-bottom: 30px; }
+</style>
+
+<section><h2>Quill</h2><div id="quill"><p>Some text.</p></div></section>
+<section><h2>CKEditor</h2><div id="ckeditor"><p>Some text.</p></div></section>
+<section><h2>TinyMCE</h2><textarea id="tinymce">&lt;p&gt;Some text.&lt;/p&gt;</textarea></section>
+<section><h2>Trix</h2><input id="trix-text" type="hidden" value="Some text."><trix-editor input="trix-text"></trix-editor></section>
+<section><h2>Tiptap</h2><div id="tiptap"></div></section>
+
+<script src="https://unpkg.com/quill@2.0.3/dist/quill.js"></script>
+<script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
+<script src="https://unpkg.com/tinymce@6.8.5/tinymce.min.js"></script>
+<script src="https://unpkg.com/trix@2.1.15/dist/trix.umd.min.js"></script>
+<script type="module">
+  // One that does not arrive must not hold up the others.
+  const each = make => Promise.resolve().then(make).catch(error => console.log(`no editor: ${error.message}`));
+  each(() => new Quill('#quill', { theme: 'snow' }));
+  each(() => ClassicEditor.create(document.querySelector('#ckeditor')));
+  each(() => tinymce.init({ selector: '#tinymce', height: 200, menubar: false, base_url: 'https://unpkg.com/tinymce@6.8.5', suffix: '.min' }));
+  each(async () => {
+    const { Editor } = await import('https://esm.sh/@tiptap/core@2');
+    const { default: StarterKit } = await import('https://esm.sh/@tiptap/starter-kit@2');
+    new Editor({ element: document.querySelector('#tiptap'), extensions: [StarterKit], content: '<p>Some text.</p>' });
+  });
+</script>

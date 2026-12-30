@@ -177,6 +177,52 @@ fn letters_show_until_the_word_replaces_them() {
 }
 
 #[test]
+fn a_text_shortcut_writes_its_text() {
+    let address = "বাড়ি ১২, রোড ৫, ঢাকা";
+    let card = "Rahim & Sons <rahim@example.com> 😀";
+    let mut d = desk();
+    d.engine.set_shortcuts(&format!("addr\t{address}\ncard\t{card}\nbd\tবাংলাদেশ\n"));
+    d.type_keys("amar addr");
+    assert_eq!(d.items()[0], address);
+    let r = d.press(Key::Space);
+    assert_eq!(r.send, [replace("addr", address), vec![Out::Key]].concat());
+    assert_eq!(d.text, format!("{}{address} ", typed("amar ")));
+    // What follows is written as after any other text.
+    let stop = punctuation(card.chars().next_back(), '.');
+    assert_eq!(d.type_keys("card.").text, format!("{}{address} {card}{stop}", typed("amar ")));
+    assert_eq!(d.type_keys(" addr.").text, format!("{}{address} {card}{stop} {address}।", typed("amar ")));
+    // Neither text is a word, so nothing was learned from them.
+    assert!(!d.engine.export_user().contains("addr") && !d.engine.export_user().contains("card"));
+
+    // The words for the letters are still to be had, and the letters themselves.
+    let mut plain = desk();
+    let word = plain.type_keys("bd").items()[0].clone();
+    let mut d = desk();
+    d.engine.set_shortcuts("bd\tবাংলাদেশ\n");
+    assert_eq!(d.type_keys("bd").items()[..2], ["বাংলাদেশ".to_string(), word.clone()]);
+    assert_eq!(d.type_keys("2").text, word);
+    assert_eq!(d.type_keys(" bd_ ").text, format!("{word} {word} "));
+    assert_eq!(d.type_keys("bd~ Bd ").text, format!("{word} {word} bd {}", typed("Bd ")));
+}
+
+#[test]
+fn new_text_shortcuts_count_for_the_word_being_typed() {
+    let mut d = desk();
+    d.type_keys("bd");
+    let before = (d.items(), d.composer.version());
+    d.composer.look_again();
+    assert_eq!((d.items(), d.composer.version()), (before.0.clone(), before.1 + 1));
+    d.engine.set_shortcuts("bd\tবাংলাদেশ\n");
+    d.composer.look_again();
+    assert_eq!(d.items()[0], "বাংলাদেশ");
+    assert_eq!(d.type_keys(" ").text, "বাংলাদেশ ");
+    // With no word in the making there is nothing to show again.
+    let version = d.composer.version();
+    d.composer.look_again();
+    assert_eq!(d.composer.version(), version);
+}
+
+#[test]
 fn enter_ends_the_word_and_is_still_an_enter() {
     let mut d = desk();
     d.type_keys("ami");

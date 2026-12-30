@@ -283,7 +283,7 @@ function brief(list) {
   return `“${some.join('”, “')}”${list.length > some.length ? ' …' : ''}`;
 }
 
-const nameOf = c => (/[\p{C}\p{Z}]/u.test(c) ? `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}` : c);
+export const nameOf = c => (/[\p{C}\p{Z}]/u.test(c) ? `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}` : c);
 
 // ---- UTF-8 taken for Windows-1252, or for Latin-1, which differs in 80 to 9f ----
 

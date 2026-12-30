@@ -9,7 +9,7 @@
 use bangla_core::bijoy::{self, Converted, Fonts};
 use bangla_core::clean::{self, Why};
 use bangla_core::numbers::{self, Lakh, Number};
-use bangla_core::{calendar, rules, Engine, Kind};
+use bangla_core::{calendar, docx, rules, Engine, Kind};
 use std::cell::RefCell;
 
 thread_local! {
@@ -61,8 +61,8 @@ pub unsafe extern "C" fn load(ptr: *mut u8, len: usize) -> usize {
     words
 }
 
-/// Suggestions, best first, one per line: `m` (match), `c` (completion) or
-/// `l` (literal), then the word.
+/// Suggestions, best first, one per line: `m` (match), `c` (completion),
+/// `l` (literal) or `s` (shortcut), then the word or the text.
 #[no_mangle]
 pub unsafe extern "C" fn suggest(
     before: *mut u8,
@@ -78,6 +78,7 @@ pub unsafe extern "C" fn suggest(
             Kind::Match => 'm',
             Kind::Completion => 'c',
             Kind::Literal => 'l',
+            Kind::Shortcut => 's',
         };
         format!("{kind}{}", s.text)
     };
@@ -132,6 +133,19 @@ pub unsafe extern "C" fn import_user(data: *mut u8, len: usize) {
     with(|e| e.import_user(&data));
 }
 
+/// Replace the user's shortcuts: one per line, the letters, a tab, the text.
+#[no_mangle]
+pub unsafe extern "C" fn set_shortcuts(lines: *mut u8, len: usize) {
+    let lines = take_text(lines, len);
+    with(|e| e.set_shortcuts(&lines));
+}
+
+/// The shortcuts as the engine took them, in the form of `set_shortcuts`.
+#[no_mangle]
+pub extern "C" fn shortcuts() -> usize {
+    give(with(|e| e.shortcuts()))
+}
+
 /// Dictionary-free transliteration of one word by the fixed scheme.
 #[no_mangle]
 pub unsafe extern "C" fn transliterate(ptr: *mut u8, len: usize) -> usize {
@@ -172,6 +186,35 @@ pub unsafe extern "C" fn bijoy_to_unicode(ptr: *mut u8, len: usize) -> usize {
 pub unsafe extern "C" fn unicode_to_bijoy(ptr: *mut u8, len: usize, older: u32) -> usize {
     let fonts = if older != 0 { Fonts::Older } else { Fonts::Newer };
     give_converted(bijoy::from_unicode(&take_text(ptr, len), fonts))
+}
+
+/// One part of a Word file, with what is in a Bijoy font written in `font`. `styles` and `theme` are
+/// the parts of the file that say which fonts its styles have; either may be empty.
+///
+/// A line of the numbers of paragraphs changed and of fields left alone and the Bijoy fonts found,
+/// separated by tabs; a line of the characters that could not be converted; then the part.
+#[no_mangle]
+pub unsafe extern "C" fn docx_to_unicode(
+    part: *mut u8,
+    part_len: usize,
+    styles: *mut u8,
+    styles_len: usize,
+    theme: *mut u8,
+    theme_len: usize,
+    font: *mut u8,
+    font_len: usize,
+) -> usize {
+    let (part, font) = (take_text(part, part_len), take_text(font, font_len));
+    let styles = docx::Styles::read(&take_text(styles, styles_len), &take_text(theme, theme_len));
+    let (part, summary) = docx::to_unicode(&part, &styles, &font);
+    // Tabs and lines are what holds the answer together.
+    let line = |text: String| text.replace(['\t', '\n', '\r'], " ");
+    let mut head = format!("{}\t{}", summary.paragraphs, summary.fields);
+    for name in summary.fonts {
+        head.push('\t');
+        head.push_str(&line(name));
+    }
+    give(format!("{head}\n{}\n{part}", line(summary.unknown.into_iter().collect())))
 }
 
 /// What to clean up, one change per line: a letter for the reason, `!` if it is
