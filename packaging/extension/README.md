@@ -12,7 +12,7 @@
 ```sh
 cargo run -p xtask                      # web/bangla.wasm, if the engine has changed
 node packaging/extension/build.mjs      # dist/extension and dist/bangla-keyboard-extension-<version>.zip
-node --test tests/browser/              # with real keys, in the Edge or Chrome that is installed
+node --test "tests/browser/*.test.mjs"  # with real keys, in the Edge or Chrome that is installed
 node tests/browser/sites.mjs            # on the editors of the web as their makers show them; needs the internet
 ```
 

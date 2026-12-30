@@ -1,6 +1,6 @@
 // Typing in rich text, with real keys in a real browser:
 //
-//   node --test tests/browser/
+//   node --test "tests/browser/*.test.mjs"
 //
 // Three editors: one the browser runs by itself, one that keeps line breaks,
 // and one that writes the text itself a moment after the key, as Lexical does.

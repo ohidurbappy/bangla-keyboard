@@ -1,5 +1,5 @@
 // web/zip.js against the zlib of Node, which is not the code that the browser runs.
-// Run with: node --test tests/js/
+// Run with: node --test "tests/js/*.test.mjs"
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

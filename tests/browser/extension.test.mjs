@@ -1,6 +1,6 @@
 // The browser extension, loaded into a real browser from dist/extension:
 //
-//   node --test tests/browser/
+//   node --test "tests/browser/*.test.mjs"
 //
 // It is built first, from the files as they are now.
 

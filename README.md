@@ -104,8 +104,8 @@ cargo run -p xtask                           # web/bangla.wasm, and the version 
 python -m http.server                        # then open http://localhost:8000
 
 node packaging/extension/build.mjs           # dist/extension, and the zip for the stores
-node --test tests/js/                        # the Word files, without a browser
-node --test tests/browser/                   # typing with real keys, in the Edge or Chrome that is installed
+node --test "tests/js/*.test.mjs"            # the Word files, without a browser
+node --test "tests/browser/*.test.mjs"       # typing with real keys, in the Edge or Chrome that is installed
 ```
 
 Run `xtask` after changing anything the web app loads, and commit the result: GitHub Pages serves this

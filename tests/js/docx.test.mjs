@@ -1,5 +1,5 @@
 // A Word file made here, converted as the page of tools does it, and looked into.
-// Needs web/bangla.wasm: `cargo run -p xtask` builds it. Run with: node --test tests/js/
+// Needs web/bangla.wasm: `cargo run -p xtask` builds it. Run with: node --test "tests/js/*.test.mjs"
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
